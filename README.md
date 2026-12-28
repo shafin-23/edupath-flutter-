@@ -45,7 +45,8 @@ lib/
     ├── lessons/                  # HLS/offline player, auto-resume, offline study notes
     ├── payments/                 # Paid course checkout & GET /orders/{id} verification
     ├── profile/                  # Sync health diagnostics & offline storage controls
-    └── quizzes/                  # Server-clock timer, auto-save drafts, ATTEMPT_CLOSED recovery
+    ├── quizzes/                  # Server-clock timer, auto-save drafts, ATTEMPT_CLOSED recovery
+    └── staff/                    # Instructor & Admin dashboards, course authoring, user management
 ```
 
 ## Getting Started
@@ -69,7 +70,7 @@ flutter run \
   --dart-define=WS_URL=wss://jobs-task-api.bornocode.com/ws
 ```
 
-Demo student credentials from the API documentation are available via the **"Fill demo student credentials"** button on the Sign In screen (`student@lms.test` / `password123`).
+Demo accounts from the API documentation (`student@lms.test`, `instructor@lms.test`, and `admin@lms.test` with password `password123`) can be pre-filled via the quick-select chips on the Sign In screen.
 
 ## Verifying Offline & Reliability Flows
 
