@@ -17,3 +17,4 @@ linter:
     sort_child_properties_last: true
     use_super_parameters: true
     avoid_redundant_argument_values: true
+    prefer_initializing_formals: false
