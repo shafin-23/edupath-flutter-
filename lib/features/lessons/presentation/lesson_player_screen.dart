@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/media/file_support.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/app_theme.dart';
@@ -122,7 +122,7 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen>
 
       if (lesson.isDownloaded) {
         _playingOfflineFile = true;
-        controller = VideoPlayerController.file(File(lesson.localMediaPath!));
+        controller = createLocalVideoController(lesson.localMediaPath!);
       } else {
         _playingOfflineFile = false;
         final playback = await ref

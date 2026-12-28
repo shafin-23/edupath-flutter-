@@ -1,4 +1,4 @@
-import 'dart:io';
+import '../../../core/media/file_support.dart';
 
 /// Lesson model combining server metadata, local playback progress, and
 /// offline download availability.
@@ -41,10 +41,7 @@ class LessonItem {
   bool get isCompleted => progressStatus == 'completed';
   bool get hasMedia => mediaId != null && mediaId!.isNotEmpty;
   bool get isPlayableMedia => type == 'video' || type == 'audio';
-  bool get isDownloaded =>
-      localMediaPath != null &&
-      localMediaPath!.isNotEmpty &&
-      File(localMediaPath!).existsSync();
+  bool get isDownloaded => localFileExists(localMediaPath);
 
   String get formattedDuration {
     final secs = durationSeconds;

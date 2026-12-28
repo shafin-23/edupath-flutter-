@@ -17,7 +17,7 @@ void main() {
   late SyncEngine engine;
 
   setUp(() async {
-    db = await AppDatabase.openInMemory();
+    db = await AppDatabaseFactory.openInMemory();
     api = _MockApiClient();
     connectivity = _MockConnectivity();
     engine = SyncEngine(db: db, api: api, connectivity: connectivity);
@@ -125,7 +125,7 @@ void main() {
     expect(await db.getPendingMutationCount(), 0);
     expect(await db.getSyncMeta('cursor'), 'cur-page-2');
 
-    final courses = await db.raw.query('courses');
+    final courses = await db.queryCatalogCourses();
     expect(courses.length, 1);
     expect(courses.first['title'], 'Physics 101');
   });
@@ -181,7 +181,7 @@ void main() {
 
     expect(result.rejectedMessages, ['This course requires payment.']);
     expect(await db.getPendingMutationCount(), 0);
-    expect(await db.raw.query('enrollments'), isEmpty);
+    expect(await db.queryEnrolledCourses(), isEmpty);
   });
 
   test('recovers automatically from INVALID_CURSOR by resetting and re-pulling',

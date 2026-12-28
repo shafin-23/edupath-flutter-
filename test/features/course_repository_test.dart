@@ -16,7 +16,7 @@ void main() {
   late LessonRepository lessonRepo;
 
   setUp(() async {
-    db = await AppDatabase.openInMemory();
+    db = await AppDatabaseFactory.openInMemory();
     final api = _MockApiClient();
     courseRepo = CourseRepository(db: db, api: api);
     lessonRepo = LessonRepository(

@@ -21,41 +21,14 @@ class LessonRepository {
   final DownloadManager _downloadManager;
   final _uuid = const Uuid();
 
-  static const _lessonSelectSql = '''
-    SELECT
-      l.*,
-      COALESCE(p.position_seconds, 0) AS position_seconds,
-      COALESCE(p.status, 'not_started') AS progress_status,
-      d.local_path,
-      d.size_bytes
-    FROM lessons l
-    LEFT JOIN lesson_progress p ON p.lesson_id = l.id
-    LEFT JOIN downloaded_media d ON d.lesson_id = l.id
-  ''';
-
   Future<List<LessonItem>> getLessonsForCourse(String courseId) async {
-    final rows = await _db.raw.rawQuery(
-      '''
-      $_lessonSelectSql
-      WHERE l.course_id = ?
-      ORDER BY l.position ASC
-      ''',
-      [courseId],
-    );
+    final rows = await _db.queryLessonsForCourse(courseId);
     return rows.map(LessonItem.fromDbRow).toList();
   }
 
   Future<LessonItem?> getLessonById(String lessonId) async {
-    final rows = await _db.raw.rawQuery(
-      '''
-      $_lessonSelectSql
-      WHERE l.id = ?
-      LIMIT 1
-      ''',
-      [lessonId],
-    );
-    if (rows.isEmpty) return null;
-    return LessonItem.fromDbRow(rows.first);
+    final row = await _db.queryLessonById(lessonId);
+    return row == null ? null : LessonItem.fromDbRow(row);
   }
 
   Future<void> refreshLesson(String lessonId) async {
@@ -77,26 +50,19 @@ class LessonRepository {
     required int positionSeconds,
     required bool completed,
   }) async {
-    final existing = await _db.raw.query(
-      'lesson_progress',
-      where: 'lesson_id = ?',
-      whereArgs: [lessonId],
-      limit: 1,
-    );
+    final existing = await _db.queryProgressByLesson(lessonId);
 
     final alreadyCompleted =
-        existing.isNotEmpty && existing.first['status'] == 'completed';
+        existing != null && existing['status'] == 'completed';
     final effectiveCompleted = completed || alreadyCompleted;
     final now = DateTime.now().toUtc().toIso8601String();
 
     await _db.upsertProgress({
-      'id': existing.isNotEmpty
-          ? existing.first['id']
-          : 'local-prog-$lessonId',
+      'id': existing != null ? existing['id'] : 'local-prog-$lessonId',
       'lessonId': lessonId,
       'positionSeconds': positionSeconds,
       'status': effectiveCompleted ? 'completed' : 'in_progress',
-      'rev': existing.isNotEmpty ? existing.first['rev'] : 0,
+      'rev': existing != null ? existing['rev'] : 0,
       'clientUpdatedAt': now,
       'updatedAt': now,
     });
@@ -134,12 +100,7 @@ class LessonRepository {
   // ---------------------------------------------------------------------------
 
   Future<List<StudyNote>> getNotesForLesson(String lessonId) async {
-    final rows = await _db.raw.query(
-      'notes',
-      where: 'lesson_id = ?',
-      whereArgs: [lessonId],
-      orderBy: 'COALESCE(at_seconds, 9999999) ASC, created_at DESC',
-    );
+    final rows = await _db.queryNotesForLesson(lessonId);
     return rows.map(StudyNote.fromDbRow).toList();
   }
 
@@ -174,13 +135,8 @@ class LessonRepository {
       },
     );
 
-    final rows = await _db.raw.query(
-      'notes',
-      where: 'id = ?',
-      whereArgs: [noteId],
-      limit: 1,
-    );
-    return StudyNote.fromDbRow(rows.first);
+    final row = await _db.queryNoteById(noteId);
+    return StudyNote.fromDbRow(row!);
   }
 
   Future<void> deleteNote(String noteId) async {

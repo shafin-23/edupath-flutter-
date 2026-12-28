@@ -20,7 +20,7 @@ Future<void> main() async {
     return true;
   };
 
-  final database = await AppDatabase.open();
+  final database = await AppDatabaseFactory.open();
 
   runApp(
     ProviderScope(

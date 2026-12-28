@@ -61,37 +61,41 @@ class SecureTokenStorage implements TokenStorage {
 
   @override
   Future<StoredSession?> readSession() async {
-    final access = await _storage.read(key: _keyAccess);
-    final refresh = await _storage.read(key: _keyRefresh);
-    final expiresRaw = await _storage.read(key: _keyExpires);
-    final sessionId = await _storage.read(key: _keySessionId);
+    try {
+      final access = await _storage.read(key: _keyAccess);
+      final refresh = await _storage.read(key: _keyRefresh);
+      final expiresRaw = await _storage.read(key: _keyExpires);
+      final sessionId = await _storage.read(key: _keySessionId);
 
-    if (access == null ||
-        refresh == null ||
-        expiresRaw == null ||
-        sessionId == null) {
+      if (access == null ||
+          refresh == null ||
+          expiresRaw == null ||
+          sessionId == null) {
+        return null;
+      }
+
+      final expiresAt = DateTime.tryParse(expiresRaw);
+      if (expiresAt == null) return null;
+
+      Map<String, dynamic>? userJson;
+      final userRaw = await _storage.read(key: _keyUser);
+      if (userRaw != null && userRaw.isNotEmpty) {
+        final decoded = jsonDecode(userRaw);
+        if (decoded is Map<String, dynamic>) {
+          userJson = decoded;
+        }
+      }
+
+      return StoredSession(
+        accessToken: access,
+        refreshToken: refresh,
+        accessTokenExpiresAt: expiresAt,
+        sessionId: sessionId,
+        userJson: userJson,
+      );
+    } catch (_) {
       return null;
     }
-
-    final expiresAt = DateTime.tryParse(expiresRaw);
-    if (expiresAt == null) return null;
-
-    Map<String, dynamic>? userJson;
-    final userRaw = await _storage.read(key: _keyUser);
-    if (userRaw != null && userRaw.isNotEmpty) {
-      final decoded = jsonDecode(userRaw);
-      if (decoded is Map<String, dynamic>) {
-        userJson = decoded;
-      }
-    }
-
-    return StoredSession(
-      accessToken: access,
-      refreshToken: refresh,
-      accessTokenExpiresAt: expiresAt,
-      sessionId: sessionId,
-      userJson: userJson,
-    );
   }
 
   @override

@@ -261,9 +261,9 @@ class ProfileScreen extends ConsumerWidget {
                               await ref
                                   .read(downloadManagerProvider)
                                   .clearAllDownloads();
-                              final db = ref.read(appDatabaseProvider);
-                              await db.raw.delete('downloaded_media');
-                              db.notifyChanges();
+                              await ref
+                                  .read(appDatabaseProvider)
+                                  .clearDownloadedMediaIndex();
                             },
                             child: const Text('Clear'),
                           ),
