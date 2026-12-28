@@ -191,10 +191,7 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen>
         !_recoveringExpiredUrl &&
         (_playbackInfo?.isNearExpiry ?? false)) {
       _recoverExpiredPlaybackUrl();
-      return;
     }
-
-    setState(() {});
   }
 
   Future<void> _recoverExpiredPlaybackUrl() async {
@@ -213,12 +210,19 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen>
     _persistTimer?.cancel();
     _persistTimer = Timer.periodic(AppConfig.playbackPersistInterval, (_) {
       if (_controller?.value.isPlaying == true) {
-        _persistProgressNow();
+        // Save locally every 5s for crash safety, and batch network pushes
+        // every 15s during continuous playback to go easy on flaky networks.
+        _persistProgressNow(
+          syncDelay: const Duration(seconds: 15),
+        );
       }
     });
   }
 
-  Future<void> _persistProgressNow({bool? markCompleted}) async {
+  Future<void> _persistProgressNow({
+    bool? markCompleted,
+    Duration syncDelay = const Duration(milliseconds: 900),
+  }) async {
     final controller = _controller;
     final currentSec = controller?.value.position.inSeconds ?? 0;
     final totalSec = controller?.value.duration.inSeconds ?? 0;
@@ -240,7 +244,7 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen>
           positionSeconds: currentSec,
           completed: completed,
         );
-    ref.read(syncControllerProvider.notifier).scheduleSync();
+    ref.read(syncControllerProvider.notifier).scheduleSync(delay: syncDelay);
   }
 
   Future<void> _teardownPlayer() async {
@@ -361,6 +365,10 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen>
           const ConnectivityBanner(),
           Expanded(
             child: lessonAsync.when(
+              // Keep the mounted video player alive while local progress saves
+              // or background syncs reload the lesson row from storage.
+              skipLoadingOnReload: true,
+              skipLoadingOnRefresh: true,
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (err, _) => ErrorStateView(
                 message: err.toString(),
@@ -581,139 +589,157 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen>
     }
 
     final controller = _controller!;
-    final value = controller.value;
-    final duration = value.duration;
-    final position = value.position;
-    final maxMs = duration.inMilliseconds.toDouble();
-    final posMs = position.inMilliseconds.toDouble().clamp(0.0, maxMs > 0 ? maxMs : 1.0);
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(14),
       child: Container(
         color: const Color(0xFF0F172A),
-        child: Column(
-          children: [
-            AspectRatio(
-              aspectRatio:
-                  value.aspectRatio > 0 ? value.aspectRatio : 16 / 9,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  VideoPlayer(controller),
-                  if (value.isBuffering)
-                    const CircularProgressIndicator(color: Colors.white),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-              child: Column(
-                children: [
-                  SliderTheme(
-                    data: SliderTheme.of(context).copyWith(
-                      trackHeight: 3,
-                      thumbShape:
-                          const RoundSliderThumbShape(enabledThumbRadius: 6),
-                    ),
-                    child: Slider(
-                      value: maxMs > 0 ? posMs : 0,
-                      max: maxMs > 0 ? maxMs : 1,
-                      activeColor: const Color(0xFF5EEAD4),
-                      inactiveColor: Colors.white24,
-                      onChanged: (ms) {
-                        controller.seekTo(Duration(milliseconds: ms.round()));
-                      },
-                      onChangeEnd: (_) => _persistProgressNow(),
-                    ),
-                  ),
-                  Row(
+        child: ValueListenableBuilder<VideoPlayerValue>(
+          valueListenable: controller,
+          // Keep the VideoPlayer platform view stable across scrubber updates.
+          child: VideoPlayer(
+            controller,
+            key: ValueKey(widget.lessonId),
+          ),
+          builder: (context, value, videoChild) {
+            final duration = value.duration;
+            final position = value.position;
+            final maxMs = duration.inMilliseconds.toDouble();
+            final posMs = position.inMilliseconds
+                .toDouble()
+                .clamp(0.0, maxMs > 0 ? maxMs : 1.0);
+
+            return Column(
+              children: [
+                AspectRatio(
+                  aspectRatio:
+                      value.aspectRatio > 0 ? value.aspectRatio : 16 / 9,
+                  child: Stack(
+                    alignment: Alignment.center,
                     children: [
-                      Text(
-                        '${_formatTime(position)} / ${_formatTime(duration)}',
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
-                        ),
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        tooltip: 'Back 10s',
-                        onPressed: () {
-                          final target = position - const Duration(seconds: 10);
-                          controller.seekTo(
-                            target.isNegative ? Duration.zero : target,
-                          );
-                          _persistProgressNow();
-                        },
-                        icon: const Icon(
-                          Icons.replay_10_rounded,
-                          color: Colors.white,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: value.isPlaying ? 'Pause' : 'Play',
-                        onPressed: () {
-                          if (value.isPlaying) {
-                            controller.pause();
-                            _persistProgressNow();
-                          } else {
-                            controller.play();
-                          }
-                        },
-                        icon: Icon(
-                          value.isPlaying
-                              ? Icons.pause_circle_filled_rounded
-                              : Icons.play_circle_fill_rounded,
-                          color: Colors.white,
-                          size: 34,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Forward 10s',
-                        onPressed: () {
-                          final target = position + const Duration(seconds: 10);
-                          controller.seekTo(
-                            target > duration ? duration : target,
-                          );
-                          _persistProgressNow();
-                        },
-                        icon: const Icon(
-                          Icons.forward_10_rounded,
-                          color: Colors.white,
-                        ),
-                      ),
-                      PopupMenuButton<double>(
-                        tooltip: 'Playback speed',
-                        initialValue: _playbackSpeed,
-                        onSelected: (speed) async {
-                          setState(() => _playbackSpeed = speed);
-                          await controller.setPlaybackSpeed(speed);
-                        },
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(value: 0.75, child: Text('0.75x')),
-                          PopupMenuItem(value: 1.0, child: Text('1.0x')),
-                          PopupMenuItem(value: 1.25, child: Text('1.25x')),
-                          PopupMenuItem(value: 1.5, child: Text('1.5x')),
-                          PopupMenuItem(value: 2.0, child: Text('2.0x')),
-                        ],
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          child: Text(
-                            '${_playbackSpeed}x',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 12.5,
-                            ),
+                      videoChild!,
+                      if (value.isBuffering)
+                        const CircularProgressIndicator(color: Colors.white),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+                  child: Column(
+                    children: [
+                      SliderTheme(
+                        data: SliderTheme.of(context).copyWith(
+                          trackHeight: 3,
+                          thumbShape: const RoundSliderThumbShape(
+                            enabledThumbRadius: 6,
                           ),
                         ),
+                        child: Slider(
+                          value: maxMs > 0 ? posMs : 0,
+                          max: maxMs > 0 ? maxMs : 1,
+                          activeColor: const Color(0xFF5EEAD4),
+                          inactiveColor: Colors.white24,
+                          onChanged: (ms) {
+                            controller.seekTo(
+                              Duration(milliseconds: ms.round()),
+                            );
+                          },
+                          onChangeEnd: (_) => _persistProgressNow(),
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          Text(
+                            '${_formatTime(position)} / ${_formatTime(duration)}',
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const Spacer(),
+                          IconButton(
+                            tooltip: 'Back 10s',
+                            onPressed: () {
+                              final target =
+                                  position - const Duration(seconds: 10);
+                              controller.seekTo(
+                                target.isNegative ? Duration.zero : target,
+                              );
+                              _persistProgressNow();
+                            },
+                            icon: const Icon(
+                              Icons.replay_10_rounded,
+                              color: Colors.white,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: value.isPlaying ? 'Pause' : 'Play',
+                            onPressed: () {
+                              if (value.isPlaying) {
+                                controller.pause();
+                                _persistProgressNow();
+                              } else {
+                                controller.play();
+                              }
+                            },
+                            icon: Icon(
+                              value.isPlaying
+                                  ? Icons.pause_circle_filled_rounded
+                                  : Icons.play_circle_fill_rounded,
+                              color: Colors.white,
+                              size: 34,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Forward 10s',
+                            onPressed: () {
+                              final target =
+                                  position + const Duration(seconds: 10);
+                              controller.seekTo(
+                                target > duration ? duration : target,
+                              );
+                              _persistProgressNow();
+                            },
+                            icon: const Icon(
+                              Icons.forward_10_rounded,
+                              color: Colors.white,
+                            ),
+                          ),
+                          PopupMenuButton<double>(
+                            tooltip: 'Playback speed',
+                            initialValue: _playbackSpeed,
+                            onSelected: (speed) async {
+                              setState(() => _playbackSpeed = speed);
+                              await controller.setPlaybackSpeed(speed);
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(value: 0.75, child: Text('0.75x')),
+                              PopupMenuItem(value: 1.0, child: Text('1.0x')),
+                              PopupMenuItem(value: 1.25, child: Text('1.25x')),
+                              PopupMenuItem(value: 1.5, child: Text('1.5x')),
+                              PopupMenuItem(value: 2.0, child: Text('2.0x')),
+                            ],
+                            child: Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 6),
+                              child: Text(
+                                '${_playbackSpeed}x',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
-              ),
-            ),
-          ],
+                ),
+              ],
+            );
+          },
         ),
       ),
     );

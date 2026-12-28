@@ -159,6 +159,8 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                 await _refreshFromServer();
               },
               child: coursesAsync.when(
+                skipLoadingOnReload: true,
+                skipLoadingOnRefresh: true,
                 loading: () =>
                     const Center(child: CircularProgressIndicator()),
                 error: (err, _) => ErrorStateView(

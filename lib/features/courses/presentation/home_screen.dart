@@ -74,6 +74,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
                 children: [
                   continueTarget.when(
+                    skipLoadingOnReload: true,
+                    skipLoadingOnRefresh: true,
                     data: (target) {
                       if (target == null) return const SizedBox.shrink();
                       return Padding(
@@ -111,6 +113,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                   const SizedBox(height: 12),
                   coursesAsync.when(
+                    skipLoadingOnReload: true,
+                    skipLoadingOnRefresh: true,
                     loading: () => const Padding(
                       padding: EdgeInsets.only(top: 48),
                       child: Center(child: CircularProgressIndicator()),

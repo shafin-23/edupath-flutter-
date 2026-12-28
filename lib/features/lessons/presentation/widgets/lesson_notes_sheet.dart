@@ -120,6 +120,8 @@ class _LessonNotesSectionState extends ConsumerState<LessonNotesSection> {
           ),
         const SizedBox(height: 8),
         notesAsync.when(
+          skipLoadingOnReload: true,
+          skipLoadingOnRefresh: true,
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (err, _) => Text(
             err.toString(),

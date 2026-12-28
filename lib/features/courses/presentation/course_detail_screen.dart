@@ -155,6 +155,8 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen>
           const ConnectivityBanner(),
           Expanded(
             child: courseAsync.when(
+              skipLoadingOnReload: true,
+              skipLoadingOnRefresh: true,
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (err, _) => ErrorStateView(
                 message: err.toString(),
@@ -389,6 +391,8 @@ class _LessonsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return lessonsAsync.when(
+      skipLoadingOnReload: true,
+      skipLoadingOnRefresh: true,
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (err, _) => ErrorStateView(
         message: err.toString(),
