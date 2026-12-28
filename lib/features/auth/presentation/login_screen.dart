@@ -34,8 +34,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         );
   }
 
-  void _fillDemoStudent() {
-    _emailController.text = 'student@lms.test';
+  void _fillDemoCredentials(String email) {
+    _emailController.text = email;
     _passwordController.text = 'password123';
   }
 
@@ -170,11 +170,47 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             )
                           : const Text('Sign in'),
                     ),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed: auth.isSubmitting ? null : _fillDemoStudent,
-                      icon: const Icon(Icons.bolt_rounded, size: 18),
-                      label: const Text('Fill demo student credentials'),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Quick demo accounts',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ActionChip(
+                          avatar: const Icon(Icons.school_outlined, size: 16),
+                          label: const Text('Student'),
+                          onPressed: auth.isSubmitting
+                              ? null
+                              : () => _fillDemoCredentials('student@lms.test'),
+                        ),
+                        ActionChip(
+                          avatar: const Icon(Icons.cast_for_education_outlined,
+                              size: 16),
+                          label: const Text('Instructor'),
+                          onPressed: auth.isSubmitting
+                              ? null
+                              : () =>
+                                  _fillDemoCredentials('instructor@lms.test'),
+                        ),
+                        ActionChip(
+                          avatar: const Icon(Icons.admin_panel_settings_outlined,
+                              size: 16),
+                          label: const Text('Admin'),
+                          onPressed: auth.isSubmitting
+                              ? null
+                              : () => _fillDemoCredentials('admin@lms.test'),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 20),
                     Row(

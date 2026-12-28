@@ -13,12 +13,14 @@ After reviewing both the business challenges and the LMS backend API, I prioriti
 | **Hard to find purchased/enrolled materials** | **Student-first navigation**: opens straight to **My Learning** with a 1-tap **Continue Learning** resume card, clear course completion bars computed from local rows, and an **Offline ready** filter. |
 | **Unexpected errors, sudden logouts, and stale playback links** | **Typed API error handling & recovery**: single-flight refresh token rotation (preventing `REFRESH_TOKEN_REUSED` session revokes), bounded backoff retry for 5xx/429 `Retry-After`, silent `MEDIA_URL_EXPIRED` playback refresh, and WebSocket close-code recovery (`4401`/`4403`/`1001`). |
 
-## Scope Discipline
+## Scope & Role-Based Workspaces
 
-Rather than building shallow screens for every endpoint in the 85-endpoint backend, this repository implements a deep, reliable vertical slice of the **student learning loop**:
+The core engineering investment focuses on the **offline-first student learning loop**, complemented by dedicated role-aware workspaces when signing in as an Instructor or Admin:
 
-- **Included:** Auth & session lifecycle, offline-first sync engine, My Learning + Continue Learning, Explore + Search + Offline Bookmarks, Course Detail + Syllabus, HLS & offline-downloaded Lesson Player, Offline Timestamped Study Notes, Interruption-Safe Quizzes, Paid Course Checkout with authoritative order verification, and Profile/Sync Health diagnostics.
-- **Intentionally left out:** Instructor/Admin authoring and analytics (`POST /courses`, `GET /dashboard`, `GET /users`, submission grading), Course Chat, and Certificates. Those endpoints serve different workflows; the current feature-first structure allows adding them cleanly without touching the core sync or networking layer.
+- **Student (`student@lms.test`):** Offline-first My Learning + Continue Learning resume card, Explore + Offline Bookmarks, HLS & downloaded Lesson Player, Offline Timestamped Notes, Interruption-Safe Quizzes, Paid Course Checkout, and Sync Health diagnostics.
+- **Instructor (`instructor@lms.test`):** Role-scoped Analytics Dashboard (`GET /dashboard`), My Taught Courses (`draft` / `published` / `archived`), Course Creation, Lesson Authoring, Status Publishing, and Enrolled Student Progress viewer (`GET /courses/{id}/students`).
+- **Admin (`admin@lms.test`):** Platform-wide Analytics Dashboard, All Courses management across instructors, and Users & Roles management (`GET /users`, `PATCH /users/{id}`).
+- **Intentionally left out:** Live Course Chat, Assignment file uploads, and PDF Certificates — easy to plug into the existing feature-first structure without modifying the core sync or networking layers.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the data flow diagram, SQLite schema rationale, and trade-offs.
 

@@ -18,6 +18,11 @@ class UserProfile {
   final DateTime createdAt;
   final DateTime updatedAt;
 
+  bool get isStudent => role == 'student';
+  bool get isInstructor => role == 'instructor';
+  bool get isAdmin => role == 'admin';
+  bool get isStaff => isInstructor || isAdmin;
+
   factory UserProfile.fromJson(Map<String, dynamic> json) {
     return UserProfile(
       id: json['id'] as String,

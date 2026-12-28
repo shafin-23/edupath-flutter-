@@ -11,6 +11,9 @@ import '../../features/courses/presentation/home_screen.dart';
 import '../../features/lessons/presentation/lesson_player_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/quizzes/presentation/quiz_screen.dart';
+import '../../features/staff/presentation/admin_users_screen.dart';
+import '../../features/staff/presentation/manage_courses_screen.dart';
+import '../../features/staff/presentation/staff_dashboard_screen.dart';
 
 /// Bridges Riverpod's AuthState changes into GoRouter's `refreshListenable`.
 class _AuthRouterRefresh extends ChangeNotifier {
@@ -41,8 +44,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return isAuthRoute ? null : '/login';
       }
 
+      final user = auth.user!;
+      final defaultHome = user.isStaff ? '/staff/dashboard' : '/home';
+
       if (isAuthRoute || loc == '/splash') {
+        return defaultHome;
+      }
+
+      // Enforce role boundaries on staff/student navigation shells.
+      if (user.isStaff && (loc == '/home' || loc == '/catalog' || loc == '/profile')) {
+        return '/staff/dashboard';
+      }
+      if (user.isStudent && loc.startsWith('/staff')) {
         return '/home';
+      }
+      if (!user.isAdmin && loc == '/staff/users') {
+        return '/staff/dashboard';
       }
 
       return null;
@@ -62,6 +79,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/register',
         builder: (_, _) => const RegisterScreen(),
       ),
+      // Student shell: My Learning | Explore | Profile
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return _StudentShell(navigationShell: navigationShell);
@@ -87,6 +105,46 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/profile',
+                builder: (_, _) => const ProfileScreen(),
+              ),
+            ],
+          ),
+        ],
+      ),
+      // Instructor & Admin shell: Dashboard | Courses | (Users for Admin) | Profile
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return _StaffShell(navigationShell: navigationShell);
+        },
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/staff/dashboard',
+                builder: (_, _) => const StaffDashboardScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/staff/courses',
+                builder: (_, _) => const ManageCoursesScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/staff/users',
+                builder: (_, _) => const AdminUsersScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/staff/profile',
                 builder: (_, _) => const ProfileScreen(),
               ),
             ],
@@ -152,6 +210,59 @@ class _StudentShell extends StatelessWidget {
             label: 'Explore',
           ),
           NavigationDestination(
+            icon: Icon(Icons.person_outline_rounded),
+            selectedIcon: Icon(Icons.person_rounded),
+            label: 'Profile',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StaffShell extends ConsumerWidget {
+  const _StaffShell({required this.navigationShell});
+
+  final StatefulNavigationShell navigationShell;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isAdmin = ref.watch(authControllerProvider).user?.isAdmin == true;
+
+    // Instructors see 3 tabs (branches 0, 1, 3); Admins see all 4 (0, 1, 2, 3).
+    final branchIndices = isAdmin ? const [0, 1, 2, 3] : const [0, 1, 3];
+    final currentPos = branchIndices.indexOf(navigationShell.currentIndex);
+    final selectedIndex = currentPos >= 0 ? currentPos : 0;
+
+    return Scaffold(
+      body: navigationShell,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: selectedIndex,
+        onDestinationSelected: (pos) {
+          final branchIndex = branchIndices[pos];
+          navigationShell.goBranch(
+            branchIndex,
+            initialLocation: branchIndex == navigationShell.currentIndex,
+          );
+        },
+        destinations: [
+          const NavigationDestination(
+            icon: Icon(Icons.insights_outlined),
+            selectedIcon: Icon(Icons.insights_rounded),
+            label: 'Dashboard',
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.library_books_outlined),
+            selectedIcon: const Icon(Icons.library_books_rounded),
+            label: isAdmin ? 'Courses' : 'My Courses',
+          ),
+          if (isAdmin)
+            const NavigationDestination(
+              icon: Icon(Icons.manage_accounts_outlined),
+              selectedIcon: Icon(Icons.manage_accounts_rounded),
+              label: 'Users',
+            ),
+          const NavigationDestination(
             icon: Icon(Icons.person_outline_rounded),
             selectedIcon: Icon(Icons.person_rounded),
             label: 'Profile',
