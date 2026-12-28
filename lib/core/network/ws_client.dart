@@ -83,15 +83,15 @@ class WsClient {
       _channel = channel;
       await channel.ready;
 
-      // Authenticate within the server's 10-second window.
-      send('auth', {'token': token});
-
       _subscription = channel.stream.listen(
         _handleMessage,
         onError: (_) => _handleDisconnect(channel.closeCode),
         onDone: () => _handleDisconnect(channel.closeCode),
         cancelOnError: true,
       );
+
+      // Authenticate within the server's 10-second window.
+      send('auth', {'token': token});
 
       _startHeartbeat();
     } catch (_) {

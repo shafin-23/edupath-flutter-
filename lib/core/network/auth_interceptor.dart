@@ -41,7 +41,10 @@ class AuthInterceptor extends Interceptor {
       return handler.next(options);
     }
 
-    final session = await _tokenStorage.readSession();
+    var session = await _tokenStorage.readSession();
+    if (session != null && session.isAccessTokenExpired) {
+      session = await _refreshSingleFlight() ?? session;
+    }
     if (session != null) {
       options.headers['Authorization'] = 'Bearer ${session.accessToken}';
     }
@@ -62,7 +65,17 @@ class AuthInterceptor extends Interceptor {
     final apiErr = ApiException.fromDio(err);
 
     if (apiErr.isAuthInvalid) {
-      await _onSessionExpired();
+      // Only expire the active session if this error belongs to the current
+      // access token (prevents a stale pre-login/pre-refresh 401 from killing
+      // a newly established session).
+      final sentHeader = options.headers['Authorization']?.toString();
+      final latest = await _tokenStorage.readSession();
+      final currentHeader =
+          latest != null ? 'Bearer ${latest.accessToken}' : null;
+      if (latest != null &&
+          (sentHeader == null || sentHeader == currentHeader)) {
+        await _onSessionExpired();
+      }
       return handler.next(err);
     }
 
