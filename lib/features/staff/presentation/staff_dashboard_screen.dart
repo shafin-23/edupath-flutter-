@@ -17,6 +17,11 @@ final _dashboardProvider =
   return ref.watch(staffRepositoryProvider).fetchDashboard(days: days);
 });
 
+final _adminUserCountsProvider =
+    FutureProvider<({int totalUsers, int instructors})>((ref) {
+  return ref.watch(staffRepositoryProvider).fetchAdminUserCounts();
+});
+
 /// Role-specific analytics dashboard for Instructors (their courses) and
 /// Admins (platform-wide overview).
 class StaffDashboardScreen extends ConsumerStatefulWidget {
@@ -31,7 +36,11 @@ class _StaffDashboardScreenState extends ConsumerState<StaffDashboardScreen> {
   int _days = 30;
 
   Future<void> _refresh() async {
+    final isAdmin = ref.read(authControllerProvider).user?.isAdmin == true;
     ref.invalidate(_dashboardProvider(_days));
+    if (isAdmin) {
+      ref.invalidate(_adminUserCountsProvider);
+    }
     await ref.read(_dashboardProvider(_days).future);
   }
 
@@ -40,6 +49,8 @@ class _StaffDashboardScreenState extends ConsumerState<StaffDashboardScreen> {
     final user = ref.watch(authControllerProvider).user;
     final isAdmin = user?.isAdmin == true;
     final dashboardAsync = ref.watch(_dashboardProvider(_days));
+    final adminCounts =
+        isAdmin ? ref.watch(_adminUserCountsProvider).value : null;
 
     return Scaffold(
       appBar: AppBar(
@@ -106,7 +117,12 @@ class _StaffDashboardScreenState extends ConsumerState<StaffDashboardScreen> {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    _MetricsGrid(totals: data.totals),
+                    _MetricsGrid(
+                      totals: data.totals,
+                      isAdmin: isAdmin,
+                      instructorCount: adminCounts?.instructors,
+                      totalUserCount: adminCounts?.totalUsers,
+                    ),
                     const SizedBox(height: 18),
                     _DailyTrendCard(daily: data.daily),
                     const SizedBox(height: 18),
@@ -176,9 +192,17 @@ class _StaffDashboardScreenState extends ConsumerState<StaffDashboardScreen> {
 }
 
 class _MetricsGrid extends StatelessWidget {
-  const _MetricsGrid({required this.totals});
+  const _MetricsGrid({
+    required this.totals,
+    required this.isAdmin,
+    this.instructorCount,
+    this.totalUserCount,
+  });
 
   final DashboardTotals totals;
+  final bool isAdmin;
+  final int? instructorCount;
+  final int? totalUserCount;
 
   @override
   Widget build(BuildContext context) {
@@ -197,6 +221,22 @@ class _MetricsGrid extends StatelessWidget {
         Icons.groups_rounded,
         AppTheme.secondary,
       ),
+      if (isAdmin) ...[
+        (
+          'Instructors',
+          instructorCount != null ? '$instructorCount' : '—',
+          'Course faculty',
+          Icons.cast_for_education_rounded,
+          AppTheme.primary,
+        ),
+        (
+          'Total Users',
+          totalUserCount != null ? '$totalUserCount' : '—',
+          'All registered accounts',
+          Icons.manage_accounts_rounded,
+          AppTheme.secondary,
+        ),
+      ],
       (
         'Completion',
         '${totals.completionPercent}%',

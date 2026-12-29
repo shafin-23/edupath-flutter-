@@ -120,6 +120,23 @@ class StaffRepository {
         .toList();
   }
 
+  /// Fetches admin-only user counts from `GET /users` pagination metadata
+  /// (`meta.total`) so the Admin dashboard displays live instructor and total
+  /// account counts without downloading full user lists.
+  Future<({int totalUsers, int instructors})> fetchAdminUserCounts() async {
+    final results = await Future.wait([
+      _api.getWithMeta('/users', queryParameters: const {'limit': 1}),
+      _api.getWithMeta(
+        '/users',
+        queryParameters: const {'role': 'instructor', 'limit': 1},
+      ),
+    ]);
+
+    final totalUsers = (results[0].meta?['total'] as num?)?.toInt() ?? 0;
+    final instructors = (results[1].meta?['total'] as num?)?.toInt() ?? 0;
+    return (totalUsers: totalUsers, instructors: instructors);
+  }
+
   Future<UserProfile> updateUser(
     String userId, {
     String? role,
