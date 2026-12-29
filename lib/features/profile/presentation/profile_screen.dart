@@ -8,6 +8,7 @@ import '../../../core/sync/sync_models.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/connectivity_banner.dart';
 import '../../auth/presentation/auth_controller.dart';
+import 'resilience_diagnostics_sheet.dart';
 
 final _downloadedStorageProvider = FutureProvider<({int count, int bytes})>((ref) async {
   ref.watch(dbChangesProvider);
@@ -204,13 +205,21 @@ class ProfileScreen extends ConsumerWidget {
                         },
                       ),
                       const Divider(height: 1),
-                      _StatusRow(
-                        icon: Icons.cloud_upload_outlined,
-                        iconColor: syncState.pendingCount > 0
-                            ? AppTheme.warning
-                            : AppTheme.secondary,
-                        label: 'Pending offline changes',
-                        value: '${syncState.pendingCount}',
+                      InkWell(
+                        onTap: () => showModalBottomSheet<void>(
+                          context: context,
+                          isScrollControlled: true,
+                          builder: (_) => const SyncQueueSheet(),
+                        ),
+                        child: _StatusRow(
+                          icon: Icons.cloud_upload_outlined,
+                          iconColor: syncState.pendingCount > 0
+                              ? AppTheme.warning
+                              : AppTheme.secondary,
+                          label: 'Pending offline changes',
+                          value: '${syncState.pendingCount}',
+                          showChevron: true,
+                        ),
                       ),
                       const Divider(height: 1),
                       _StatusRow(
@@ -220,22 +229,43 @@ class ProfileScreen extends ConsumerWidget {
                         value: lastSyncedLabel,
                       ),
                       Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                            onPressed: syncState.status == SyncStatus.syncing
-                                ? null
-                                : () => ref
-                                    .read(syncControllerProvider.notifier)
-                                    .syncNow(),
-                            icon: const Icon(Icons.sync_rounded, size: 18),
-                            label: Text(
-                              syncState.status == SyncStatus.syncing
-                                  ? 'Syncing...'
-                                  : 'Sync now',
+                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed:
+                                    syncState.status == SyncStatus.syncing
+                                        ? null
+                                        : () => ref
+                                            .read(
+                                                syncControllerProvider.notifier)
+                                            .syncNow(),
+                                icon: const Icon(Icons.sync_rounded, size: 18),
+                                label: Text(
+                                  syncState.status == SyncStatus.syncing
+                                      ? 'Syncing...'
+                                      : 'Sync now',
+                                ),
+                              ),
                             ),
-                          ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () => showModalBottomSheet<void>(
+                                  context: context,
+                                  isScrollControlled: true,
+                                  builder: (_) =>
+                                      const ResilienceDiagnosticsSheet(),
+                                ),
+                                icon: const Icon(
+                                  Icons.health_and_safety_outlined,
+                                  size: 18,
+                                ),
+                                label: const Text('Diagnostics'),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -325,12 +355,14 @@ class _StatusRow extends StatelessWidget {
     required this.iconColor,
     required this.label,
     required this.value,
+    this.showChevron = false,
   });
 
   final IconData icon;
   final Color iconColor;
   final String label;
   final String value;
+  final bool showChevron;
 
   @override
   Widget build(BuildContext context) {
@@ -357,6 +389,14 @@ class _StatusRow extends StatelessWidget {
               color: AppTheme.textPrimary,
             ),
           ),
+          if (showChevron) ...[
+            const SizedBox(width: 4),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: AppTheme.textSecondary,
+            ),
+          ],
         ],
       ),
     );

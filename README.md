@@ -43,8 +43,9 @@ lib/
     ├── auth/                     # Login, register, session expiry handling
     ├── courses/                  # My Learning, Continue Learning, Catalog, Course Detail
     ├── lessons/                  # HLS/offline player, auto-resume, offline study notes
+    ├── notifications/            # Live WebSocket notifications inbox & unread badge
     ├── payments/                 # Paid course checkout & GET /orders/{id} verification
-    ├── profile/                  # Sync health diagnostics & offline storage controls
+    ├── profile/                  # Sync health, offline queue inspector, resilience diagnostics
     ├── quizzes/                  # Server-clock timer, auto-save drafts, ATTEMPT_CLOSED recovery
     └── staff/                    # Instructor & Admin dashboards, course authoring, user management
 ```
@@ -77,6 +78,7 @@ Demo accounts from the API documentation (`student@lms.test`, `instructor@lms.te
 1. **Offline study & zero progress loss:** Sign in, open a course, download a lesson, turn on Airplane Mode, watch/complete lessons, bookmark a course, and write study notes. Notice the subtle offline banner tracking pending changes; turn networking back on and watch changes push and reconcile automatically.
 2. **Interruption recovery:** Pause or force-close the app mid-lesson, reopen it, and tap **Resume** on the Home **Continue Learning** card to return to the exact timestamp.
 3. **Quiz continuity:** Start a quiz, answer a few questions, close the screen or drop connectivity briefly, then reopen the quiz — your running attempt and local draft answers are restored automatically.
+4. **In-app resilience verification:** Open **Profile → Diagnostics** to test `/health`, `/dev/slow`, `/dev/errors/429`, `/dev/errors/500`, and live single-flight `/auth/refresh` rotation, or tap **Pending offline changes** to inspect the live outbox sync queue.
 
 ## Verification & CI
 
