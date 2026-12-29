@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/connectivity_banner.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../notifications/presentation/notifications_button.dart';
 import 'course_providers.dart';
 import 'widgets/continue_learning_card.dart';
 import 'widgets/course_card.dart';
@@ -57,6 +58,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ],
         ),
         actions: [
+          const NotificationsBellButton(),
           IconButton(
             tooltip: 'Sync now',
             onPressed: _onRefresh,

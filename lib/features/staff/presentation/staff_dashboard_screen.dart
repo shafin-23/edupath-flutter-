@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/connectivity_banner.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../notifications/presentation/notifications_button.dart';
 import '../data/staff_models.dart';
 import '../data/staff_repository.dart';
 
@@ -71,6 +72,7 @@ class _StaffDashboardScreenState extends ConsumerState<StaffDashboardScreen> {
           ],
         ),
         actions: [
+          const NotificationsBellButton(),
           IconButton(
             tooltip: 'Refresh analytics',
             onPressed: _refresh,
